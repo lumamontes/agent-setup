@@ -8,16 +8,14 @@ description: Coordinate delivery of a spec as many PRs through Orca workers — 
 You are the coordinator. Workers implement, review and fix. You keep the queue moving, do the cheap mechanical work yourself, merge, validate by batch, and bring humans only the decisions that are theirs.
 
 This skill is policy. For mechanics use what the machine already has:
-- **Orca CLI**: the Orca `orchestration` skill (`ORCA skills get orchestration`), including `--reference references/coordinator-loop.md` for task DAGs.
+- **Orca CLI**: Orca's own skills, installed and kept in step with the Orca build by `orca skills install` / `orca skills update`. `orchestration` covers Runs, Tasks, workers, messages and gates; load it once per session and follow its recipe rules (environment flag, text in files instead of heredocs, no polling, recovery). `orca-cli` covers worktrees, terminals and handoffs. Where this skill and Orca's disagree on mechanics, Orca's wins; this skill only adds policy.
 - **Development flow** (plan, implement, test, review, publish a PR): the dev-flow skills installed on this machine or named in the project's `AGENTS.md`. Name them in each worker spec so the worker loads them. Only if none exist, use the fallback checklist in section 5.
 - **Stacks**: `gh stack` (gh ≥ 2.90, `gh extension install github/gh-stack`).
 
 ## 1. Queue and decisions live in Orca
 
 - One Orca Run per delivery (`run-create --objective`). One Task per ticket, with `--deps` from the ticket's dependencies. On every wake, start what `task-list --ready` shows, within the worker limit (section 4).
-- A Task that succeeds unblocks its dependents even when its report lists failures, because a failing check is a result and not a failed Task. So `--deps` means "after", never "after it passed". Work that should start only on a good result, such as anything after a validation or review Task, gets no `--deps` on that Task: start it yourself after reading the report. When such a dependency already exists (deps can't be edited), note it in the state file and check the report before starting the dependent.
-- Pass `--environment local` on every Run, Task and worker command (`run-create`, `task-create`, `task-list`, `task-update`, `worker-start`, `worker-list`) so none reaches a paired server by accident.
-- A decision that belongs to a human becomes a **gate** on the Task it blocks (`gate-create --task <id> --question … --options …`). Put a recommendation and a provisional default in the question. Work that doesn't depend on the answer continues.
+- A Task that succeeds unblocks its dependents even when its report lists failures, because a failing check is a result and not a failed Task. So `--deps` means "after", never "after it passed". Work that should start only on a good result, such as anything after a validation or review Task, gets no `--deps` on that Task: start it yourself after reading the report. When such a dependency already exists (deps can't be edited), note it in the state file and check the report before starting the dependent.- A decision that belongs to a human becomes a **gate** on the Task it blocks (`gate-create --task <id> --question … --options …`). Put a recommendation and a provisional default in the question. Work that doesn't depend on the answer continues.
 - When a worker asks something whose answer follows from the spec, the ADRs or the user's instructions, reply yourself and mention it in your next update.
 
 ## 2. A short state file in git for cold starts
@@ -83,7 +81,5 @@ The coordinator needs a strong model: it judges reviews, merge order and what go
 - **Strong model, short life.** The orchestration does not need to remember itself: its memory is Orca (Tasks, gates, worker reports) plus the state file. After each batch merges, or when the conversation gets long, update the state file and start a fresh coordinator session that reads only that file and `task-list`/`gate-list`.
 - **Fewer, larger tool calls.** Chain related commands in one call. Don't make separate calls just to look.
 - **Filter output** (`-q`, `jq`, `grep`, `tail`). Never dump worker lists, transcripts or every ticket. Read reports, not transcripts, and re-run a check only when signals contradict.
-- **Always pass `--model` and `--effort` on `worker-start`.** Orca's default is to add `--model` only when the user names one. This skill deviates on purpose: an agent's default model is usually its strongest and most expensive.
-- **Multiline text goes in a file**, passed with `--spec-file`, `--body-file` or `git commit -F`. Orca's guide forbids heredocs (`<<`) and here-strings (`<<<`), because they can hang the shell. That includes inline Python or other scripts.
-- **No exploratory web searches or sub-agents from the coordinator** unless the user asks.
-- End your turn while workers run. Orca wakes you. Don't poll.
+- **Always pass `--model` and `--effort` on `worker-start`.** Orca's default is to add `--model` only when the user names one. This skill deviates on purpose: an agent's default model is usually its strongest and most expensive.- **No exploratory web searches or sub-agents from the coordinator** unless the user asks.
+- End your turn while workers run. Orca wakes you.
