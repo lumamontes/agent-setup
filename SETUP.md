@@ -9,7 +9,7 @@ Set up my agent tooling on this Mac to match my reference setup in https://githu
 1. **Inventory.** List what exists in `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills`, the Claude Code plugins (`claude plugin list`) and marketplaces, and the skills lock (`~/.agents/.skill-lock.json`). Note duplicates (same skill in several folders), broken symlinks, and skills not in my lists.
 2. **Plan.** Compare with `skills.txt` and `claude-plugins.txt` from the repo. Target layout:
    - every third-party skill installed once, globally, in `~/.agents/skills` with `npx skills add <source> -g -y --skill <name>`;
-   - `~/.claude/skills/<name>` and `~/.codex/skills/<name>` are symlinks into `~/.agents/skills` (the `skills` CLI creates them when it detects both agents);
+   - Codex and most agents read `~/.agents/skills` directly; `~/.claude/skills/<name>` is a symlink into it (the `skills` CLI creates it). A `~/.codex/skills` copy of the same skill is a duplicate. Ignore install errors for agents I don't use (e.g. PromptScript);
    - Claude plugins from `claude-plugins.txt` via `claude plugin marketplace add` and `claude plugin install`;
    - my own skills from this repo: `npx skills add lumamontes/agent-setup -g -y`.
    Show me what you will install, link, and remove. Removing means duplicates and broken links only, and only after I confirm. Skills that this machine has and my lists don't stay unless I say otherwise; this may be a work machine with its own skills.
