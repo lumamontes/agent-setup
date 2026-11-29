@@ -26,5 +26,5 @@ Merge, change the base, undraft, deploy, or touch other worktrees or cloud resou
 
 ## Report (`worker_done`)
 
-Final SHA and CI, findings per axis with status (fixed / out of scope / needs decision), ticket criteria met and not met with evidence, and whether it can leave draft.
+Final SHA and CI, findings per axis with status (fixed / out of scope / needs decision), ticket criteria met and not met with evidence, whether it can leave draft, and any improvement you suggested or offered along the way (in the report, not only in the chat).
 ```
