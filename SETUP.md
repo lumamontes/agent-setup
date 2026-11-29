@@ -11,6 +11,7 @@ Set up my agent tooling on this Mac to match my reference setup in https://githu
    - every third-party skill installed once, globally, in `~/.agents/skills` with `npx skills add <source> -g -y --skill <name>`;
    - Codex and most agents read `~/.agents/skills` directly; `~/.claude/skills/<name>` is a symlink into it (the `skills` CLI creates it). A `~/.codex/skills` copy of the same skill is a duplicate. Ignore install errors for agents I don't use (e.g. PromptScript);
    - Claude plugins only if Claude Code is used here;
+   - the same remote MCP servers in every agent I use, so no agent lacks a tool another one has. Cloudflare in Claude Code: `claude mcp add --transport http --scope user cloudflare https://mcp.cloudflare.com/mcp`, then log in with `/mcp` in an interactive session;
    - my own skills from this repo: `npx skills add lumamontes/agent-setup -g -y`.
    Show me what you will install, link, and remove. Removing means duplicates and broken links only, and only after I confirm. Skills that this machine has and my lists don't stay unless I say otherwise; this may be a work machine with its own skills.
 3. **Apply** what I approved. Use the Node version the repo's tooling needs if `npx` fails.
