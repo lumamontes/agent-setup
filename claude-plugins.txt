@@ -1,0 +1,15 @@
+# Claude Code plugins (from ~/.claude/settings.json).
+# Marketplaces: claude plugin marketplace add <owner/repo>
+marketplace pbakaus/impeccable
+marketplace anthropics/knowledge-work-plugins
+marketplace anthropics/skills
+# Plugins: claude plugin install <plugin>@<marketplace>
+plugin frontend-design@claude-plugins-official
+plugin github@claude-plugins-official
+plugin code-review@claude-plugins-official
+plugin impeccable@impeccable
+plugin playwright@claude-plugins-official
+plugin mattpocock-skills@claude-plugins-official
+plugin data@knowledge-work-plugins
+plugin document-skills@anthropic-agent-skills
+plugin huggingface-skills@claude-plugins-official

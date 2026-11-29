@@ -1,0 +1,20 @@
+# Third-party skills installed in ~/.agents/skills, by source (generated from .skill-lock.json).
+# Install one source: npx skills add <source> -g -y --skill <name> [--skill <name>...]
+
+ClickHouse/agent-skills: chdb-datastore chdb-sql clickhouse-architecture-advisor clickhouse-best-practices clickhouse-js-node-coding clickhouse-js-node-rowbinary clickhouse-js-node-troubleshooting clickhouse-managed-postgres-rca clickstack-otel-collector infra-clickhouse infra-postgres
+DietrichGebert/ponytail: ponytail ponytail-audit ponytail-debt ponytail-gain ponytail-help ponytail-review
+GoogleChrome/modern-web-guidance: chrome-extensions modern-web-guidance
+anthropics/skills: frontend-design
+cathrynlavery/diagram-design: diagram-design
+cloudflare/security-audit-skill: security-audit
+coreyhaines31/marketingskills: ab-testing ad-creative ads ai-seo analytics aso attribution churn-prevention co-marketing cold-email community-marketing competitor-profiling competitors content-strategy conversion-tracking copy-editing copywriting cro customer-research directory-submissions emails events free-tools image influencer-marketing launch lead-magnets link-building marketing-council marketing-ideas marketing-loops marketing-plan marketing-psychology offers onboarding paywalls popups pricing product-marketing programmatic-seo prospecting public-relations referrals reverse-engineer-marketing revops sales-enablement schema seo-audit signup site-architecture sms social video
+dbt-labs/dbt-agent-skills: adding-dbt-unit-test answering-natural-language-questions-with-dbt building-dbt-semantic-layer configuring-dbt-mcp-server creating-mermaid-dbt-dag fetching-dbt-docs maintaining-dbt-documentation migrating-dbt-core-to-v2 migrating-dbt-project-across-platforms querying-the-dbt-information-schema running-dbt-commands troubleshooting-dbt-job-errors upgrading-dbt using-dbt-for-analytics-engineering using-dbt-state working-with-dbt-mesh
+emilkowalski/skills: animate animate-expo animation-performance animation-vocabulary apple-design ask-emil ask-sonner break-ui choreograph emil-design-eng find-animation-opportunities gestures improve-animations learn-taste mobile-native pick-ui-library prototype remove-animations review-animations write-swift
+herdrdev/herdr: herdr
+mattpocock/skills: ask-matt claude-handoff code-review codebase-design diagnosing-bugs domain-modeling git-guardrails-claude-code grill-me grill-with-docs grilling handoff implement implement-spec improve-codebase-architecture loop-me migrate-to-shoehorn research resolving-merge-conflicts retro scaffold-exercises setup-matt-pocock-skills setup-pre-commit setup-ts-deep-modules tdd teach to-questionnaire to-spec to-tickets triage wait-what wayfinder wizard writing-beats writing-for-agents writing-fragments writing-shape
+petergyang/no-ai-slop: no-ai-slop
+vercel-labs/agent-skills: deploy-to-vercel vercel-cli-with-tokens vercel-composition-patterns vercel-optimize vercel-react-best-practices vercel-react-native-skills vercel-react-view-transitions web-design-guidelines writing-guidelines
+vercel-labs/skills: find-skills
+
+# Claude-only pack, installed from npm (not the skills CLI):
+npm:threejs-awesome-graphics-agent-skills@0.14.1 (28 threejs-* skills, completePack)
