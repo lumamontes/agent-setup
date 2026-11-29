@@ -26,7 +26,7 @@ Private planning material (spec, tickets, notes about people) stays out of publi
 
 ## 3. Resume or take over
 
-1. `gh pr list --state all`, then compare PR heads with worktrees (`git log origin/main..HEAD`, `git status`). After an agent runs out of quota there is often finished work that was never pushed: push it and open draft PRs.
+1. `gh pr list --state all` and `git worktree list`, then compare PR heads with worktrees. Remove worktrees whose PR already merged (section 6) (`git log origin/main..HEAD`, `git status`). After an agent runs out of quota there is often finished work that was never pushed: push it and open draft PRs.
 2. Read only the last few worker reports (`orchestration inbox --run <id> --full`), not transcripts.
 3. A merged base leaves dependent PRs pointing at a dead branch. Enable `delete_branch_on_merge` so GitHub retargets them.
 
@@ -53,6 +53,7 @@ Each PR gets review in one pass covering both axes: **standards** (correctness, 
 - Each `gh stack` is linear. A ticket with two dependents becomes two stacks, or both go in order in one stack. After a merge, `gh stack sync` replaces manual retarget-and-merge. Never rewrite a branch while a worker is committing to it.
 - Merge in dependency order. When two PRs conflict with each other, merge the lower one first and resolve the upper one once against the final base.
 - Lockfile conflicts are never resolved by hand: take either side, reinstall without the frozen flag, verify with the frozen flag, commit. Merge dependency-bot PRs when stacks are short.
+- **Remove the worktree right after its PR merges.** Orca keeps every worker worktree, and each carries its own dependencies (hundreds of MB), so a long delivery piles up stale workspaces. Check that the head is in `origin/main` and nothing is unpushed, then `orca worktree rm --worktree path:<path> --force --delete-branch`, and delete any local branch Orca preserved once `git merge-base --is-ancestor` confirms it is merged. Local leftovers such as dev secrets files and test data are disposable, but look before you force.
 - A few readable hunks: resolve them yourself. Many files across layers: give a worker the file list and the behaviours both sides must keep.
 
 ## 7. Validate by batch
