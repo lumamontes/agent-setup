@@ -1,76 +1,79 @@
 ---
 name: orca-delivery
-description: Coordinate delivery of a spec as many PRs through Orca workers — ticket queue, stacked PRs, self-review until ready, merging, batch end-to-end validation, routing decisions to humans, and keeping token cost low. Use when asked to implement a spec or ticket queue with parallel workers, to resume or take over an orchestration another agent started, or to review, fix and merge your own PRs until done. Pairs with the Orca `orchestration` skill, which covers the CLI.
+description: Coordinate delivery of a spec as many PRs through Orca workers — ticket queue as Orca tasks, human decisions as gates, stacked PRs, self-review until ready, merging, batch end-to-end validation, and keeping token cost low. Use when asked to implement a spec or ticket queue with parallel workers, to resume or take over an orchestration another agent started, or to review, fix and merge your own PRs until done. Works with any agent (Codex, Claude). Pairs with the Orca `orchestration` skill, which covers the CLI.
 ---
 
 # Orca delivery
 
-You are the coordinator. Workers implement, review and fix. You keep the queue moving, do the cheap mechanical work yourself, merge, validate by batch, and bring the human only the decisions that are theirs.
+You are the coordinator. Workers implement, review and fix. You keep the queue moving, do the cheap mechanical work yourself, merge, validate by batch, and bring humans only the decisions that are theirs.
 
-Load the Orca `orchestration` skill first for CLI usage (worker-start, send, reply, parallel starts). This skill is the delivery method on top of it.
+This skill is policy. For mechanics use what the machine already has:
+- **Orca CLI**: the Orca `orchestration` skill (`ORCA skills get orchestration`), including `--reference references/coordinator-loop.md` for task DAGs.
+- **Development flow** (plan, implement, test, review, publish a PR): the dev-flow skills installed on this machine or named in the project's `AGENTS.md`. Name them in each worker spec so the worker loads them. Only if none exist, use the fallback checklist in section 5.
+- **Stacks**: `gh stack` (gh ≥ 2.90, `gh extension install github/gh-stack`).
 
-## 1. State lives in one file per project
+## 1. Queue and decisions live in Orca
 
-Keep a single project state file, `orquestracao.md` (or the name the project already uses), next to the tickets. Before any work, read it. If it doesn't exist, create it from [references/state-file.md](references/state-file.md).
+- One Orca Run per delivery (`run-create --objective`). One Task per ticket, with `--deps` from the ticket's dependencies. On every wake, start what `task-list --ready` shows, within the worker limit (section 4).
+- A decision that belongs to a human becomes a **gate** on the Task it blocks (`gate-create --task <id> --question … --options …`). Put a recommendation and a provisional default in the question. Work that doesn't depend on the answer continues.
+- When a worker asks something whose answer follows from the spec, the ADRs or the user's instructions, reply yourself and mention it in your next update.
 
-It holds what a cold session needs and nothing else: where the spec and tickets are, the PR and stack map, environments and how credentials are reached (never the secrets), recurring process decisions, and the decisions pending from humans. Update the state section after every merge or worker report that changes the queue. Process rules that repeat go in the same file, not in chat.
+## 2. A short state file in git for cold starts
 
-Private planning material (spec, tickets, notes about people) must not land in a public repo. Keep it in a private repo and link it into the checkout (for example `.scratch/<feature> -> ../../private-docs/<feature>`), with `.scratch/` in `.gitignore`.
+Orca's Run, Tasks and gates are local to one machine and one Run. Keep a versioned mirror so another session or another agent can resume: `orquestracao.md` (or the name the project uses) next to the tickets, from [references/state-file.md](references/state-file.md). It holds the PR and stack map, environments and how credentials are reached (never secrets), process rules learned in this project, open gates, and a dated state section. Update it after merges and worker reports that change the queue, not after every message.
 
-## 2. Resume or take over
+Private planning material (spec, tickets, notes about people) stays out of public repos: keep it in a private repo, link it into the checkout (for example `.scratch/<feature>`), and gitignore the link.
 
-1. `gh pr list --state all`, then compare each PR head with its worktree (`git log origin/main..HEAD`, `git status`, unpushed commits). Finished-but-unpushed work exists after an agent runs out of quota: push it and open draft PRs.
-2. Read the last worker reports (`orchestration inbox --run <run_id> --full`, last ~6 only). Don't re-read whole transcripts.
-3. A merged base leaves dependent PRs pointing at a dead branch. Fix the setting, not just the PRs: enable `delete_branch_on_merge` so GitHub retargets dependents.
+## 3. Resume or take over
 
-## 3. Stacks and merges
-
-- Use GitHub native stacked PRs (`gh stack`, gh ≥ 2.90, `gh extension install github/gh-stack`). Each stack is linear: a ticket with two dependents becomes two stacks, or both go in order in one stack. After a merge, `gh stack sync` replaces manual retarget-and-merge.
-- Never rewrite a branch while a worker is committing to it. Adopt or rebase between rounds.
-- Merge in dependency order. When two PRs will both conflict with each other, merge the lower one first and resolve the upper one once against the final base. Don't resolve twice.
-- Lockfile conflicts are never resolved by hand: take either side, run the package manager's install without the frozen flag, verify with the frozen flag, commit. Dependency-bot PRs merged mid-stack cause these; merge them when stacks are short.
-- Small conflicts (a few hunks you can read) are yours to resolve: cheaper than a cold worker. Many files across layers go to a worker with the list of files and the behaviours both sides must keep.
+1. `gh pr list --state all`, then compare PR heads with worktrees (`git log origin/main..HEAD`, `git status`). After an agent runs out of quota there is often finished work that was never pushed: push it and open draft PRs.
+2. Read only the last few worker reports (`orchestration inbox --run <id> --full`), not transcripts.
+3. A merged base leaves dependent PRs pointing at a dead branch. Enable `delete_branch_on_merge` so GitHub retargets them.
 
 ## 4. Workers
 
-- **At most two at a time**, chosen by merge order. More parallelism mostly buys re-reading.
-- **One worker per PR from start to finish**: review, fix, validate locally, update the PR body. Send follow-ups to the same dispatch (it keeps its context) instead of starting a new worker.
-- **Specs are short and self-contained**: target worktree and branch, the ticket path, the spec sections it cites, the diff to review, what may be edited, what must not happen (merge, deploy, undraft), and the evidence expected in `worker_done`. Template: [references/worker-spec.md](references/worker-spec.md). Never "read the whole spec".
-- **Split by quota**: implementation and fixes on one agent (e.g. Codex), review on another (e.g. Claude Sonnet, medium effort). Separate subscriptions don't run out together.
-- **Shared machine resources**: give each concurrent worker its own port range and local state directory, and tell it to check ports with `lsof -i :PORT` before starting a server. Otherwise one worker writes into another's local database.
-- **Quota exhaustion**: a worker that hits a usage limit stays `ready` but does nothing. Check its worktree for unpushed work and its cloud resources for half-created state, stop it, and retry the same task on the other agent with a note on where it stopped.
+- **At most two at a time**, picked by merge order. More parallelism mostly buys re-reading.
+- **One worker per PR from start to finish**: implement or review, fix, validate locally, update the PR body. Send follow-ups to the same dispatch (`send`), which keeps its context, instead of starting a new worker.
+- **Short, self-contained specs**: worktree and branch, ticket path, the spec sections it cites, the dev-flow skills to use, what may be edited, what must not happen (merge, deploy, undraft), and the evidence expected in `worker_done`. Template: [references/worker-spec.md](references/worker-spec.md). Never "read the whole spec".
+- **Cost by agent and model**: with two agents on separate quotas (for example Codex and Claude), implement on one and review on the other. With a single agent, use a cheaper model or lower effort (`--model`/`--effort`) for review and mechanical tasks and keep the strong setting for implementation. Do mechanical work yourself: base merges, lockfiles, `gh stack sync`, small conflicts.
+- **Shared machine**: each concurrent worker gets its own port range and local state directory, and checks ports with `lsof -i :PORT` before starting servers.
+- **Quota exhaustion**: a worker that hits a usage limit stays `ready` and does nothing. Check its worktree for unpushed work and its cloud resources for half-created state, stop it, and retry the Task (`worker-start --task <id> --retry-of <dispatch>`) when the quota is back or on another agent, with a note on where it stopped.
 
-## 5. Review until good enough
+## 5. Review until good enough, at most three rounds
 
-Every PR gets one review pass covering both axes, without parallel subagents:
+Each PR gets review in one pass covering both axes: **standards** (correctness, security, simplicity, tests, repo conventions) and **spec** (ticket criteria, glossary, ADRs, the invariants the diff touches). Use the machine's review skill, without parallel subagents.
 
-- **Standards**: correctness, security, simplicity, tests, repo conventions.
-- **Spec**: ticket criteria, glossary, ADRs, and the invariants the diff touches (states, provenance, access, export).
+- Read the worker's "out of scope" list yourself. It often hides bugs in the ticket's own flow, such as lost user input, data deleted by a config change, or wrong types. Send those back.
+- A deviation from the spec with a technical reason is fine if an ADR records it in the same PR.
+- **Three review rounds at most.** If findings still don't converge, stop that PR and open a gate for a human instead of looping.
+- A PR leaves draft when CI is green, findings are fixed or explicitly deferred, local validation of the ticket criteria passed, and pending decisions are written in its body.
 
-Read the worker's "out of scope" list yourself. It often hides bugs in the ticket's own flow (lost user input, data deleted by a config change, wrong column types). Send those back before merging. Accept a deviation from the spec when it has a technical reason, and have it recorded as an ADR in the same PR.
+## 6. Stacks and merges
 
-A PR leaves draft when CI is green, the review findings are fixed or explicitly deferred, local validation of the ticket criteria passed, and pending human decisions are written in its body.
+- Each `gh stack` is linear. A ticket with two dependents becomes two stacks, or both go in order in one stack. After a merge, `gh stack sync` replaces manual retarget-and-merge. Never rewrite a branch while a worker is committing to it.
+- Merge in dependency order. When two PRs conflict with each other, merge the lower one first and resolve the upper one once against the final base.
+- Lockfile conflicts are never resolved by hand: take either side, reinstall without the frozen flag, verify with the frozen flag, commit. Merge dependency-bot PRs when stacks are short.
+- A few readable hunks: resolve them yourself. Many files across layers: give a worker the file list and the behaviours both sides must keep.
 
-## 6. Validate by batch, not per PR
+## 7. Validate by batch
 
 - Workers validate locally with synthetic data through the normal interface (browser, CLI, exported file).
-- Hosted end-to-end validation runs once per batch of merged PRs, on `main`, in one reusable environment, driven by a script that asserts and saves screenshots to files. Not a hosted run per PR.
-- Browser automation by script (`run_code` style with assertions), not a page snapshot at every step: snapshots are the biggest token sink in validation.
-- Evidence (screenshots, logs without secrets) goes on an orphan evidence branch and is linked from the PR by SHA.
+- Hosted end-to-end validation runs once per batch of merged PRs, on `main`, in one reusable environment, driven by a script that asserts and saves screenshots to files. No hosted run per PR.
+- Browser checks by script with assertions, not a page snapshot at every step.
+- Evidence (screenshots, logs without secrets) goes on an evidence branch, linked from the PR by SHA.
 
-## 7. Credentials and environments
+## 8. Credentials and environments
 
-- Secrets live in the OS keychain (`security add-generic-password -s <name> -w` prompts, so nothing lands in history). Commands read them inline (`TOKEN=$(security find-generic-password -s <name> -w)`). Specs name the keychain entry, never the value.
-- If a human pastes a secret in chat, store it, use it, and tell them to roll it when the work is done.
-- Each hosted test gets resources with its own prefix, and workers may touch only that prefix. Accounts often hold other projects.
-- Interactive logins expire and can't be renewed from a non-interactive session. Prefer a scoped API token over OAuth for anything an agent runs.
+- Secrets live in the OS keychain (`security add-generic-password -s <name> -w` prompts, so nothing lands in history). Commands read them inline. Specs name the keychain entry, never the value. A secret pasted in chat gets stored, used, and flagged for rotation.
+- Each hosted test uses resources with its own prefix, and workers touch only that prefix. Accounts often hold other projects.
+- Interactive logins expire and can't be renewed from a non-interactive session. Prefer scoped API tokens for anything an agent runs.
 
-## 8. What goes to the human
+## 9. What goes to a human
 
-Ask only what is theirs: product and UX choices, curation and editorial content, scope conflicts in the spec, launch and publication, account-level security settings, anything irreversible or outward-facing. When a worker asks a technical question whose answer follows from the spec, the ADRs or the user's instructions, answer it yourself and mention it in your next update. Provisional defaults that are easy to undo are fine. Write them down as pending decisions for the person responsible.
+Product and UX choices, curation and editorial content, scope conflicts in the spec, launch and publication, account-level security settings, and anything irreversible or outward-facing. Ask through a gate with a recommendation. Provisional defaults that are easy to undo are fine meanwhile.
 
-## 9. Coordinator token discipline
+## 10. Coordinator token discipline
 
 - Filter command output (`-q`, `jq`, `grep`, `tail`). Never dump full worker lists, transcripts or every ticket into context.
-- Read worker reports, not transcripts. Re-run a check only when a report contradicts itself or another signal.
+- Read reports, not transcripts. Re-run a check only when a report contradicts itself or another signal.
 - End your turn while workers run. Orca wakes you. Don't poll.
