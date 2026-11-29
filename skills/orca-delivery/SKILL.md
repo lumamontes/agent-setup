@@ -75,6 +75,14 @@ Product and UX choices, curation and editorial content, scope conflicts in the s
 
 ## 10. Coordinator token discipline
 
+The coordinator is usually the biggest cost: a long conversation on a strong model, where every tool call re-sends the whole context. Guardrails:
+
+- **Run the coordinator on the cheapest capable agent**, preferably one whose quota is separate from the reviewers'. Never coordinate on the top model by default.
+- **Restart the coordinator, don't let it grow.** After a batch merges, or when the conversation gets long, update the state file and start a fresh coordinator session that reads only the state file. A cold start reading one short file costs less than carrying hours of history.
+- **Fewer, larger tool calls.** Chain related commands in one call. Don't make separate calls just to look.
+- **Always pass `--model` and `--effort` on `worker-start`.** Don't rely on defaults.
+- **No exploratory web searches or sub-agents from the coordinator** unless the user asks.
+
 - Filter command output (`-q`, `jq`, `grep`, `tail`). Never dump full worker lists, transcripts or every ticket into context.
 - Read reports, not transcripts. Re-run a check only when a report contradicts itself or another signal.
 - End your turn while workers run. Orca wakes you. Don't poll.
