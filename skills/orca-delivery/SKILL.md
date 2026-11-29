@@ -35,7 +35,7 @@ Private planning material (spec, tickets, notes about people) stays out of publi
 - **At most two at a time**, picked by merge order. More parallelism mostly buys re-reading.
 - **One worker per PR from start to finish**: implement or review, fix, validate locally, update the PR body. Send follow-ups to the same dispatch (`send`), which keeps its context, instead of starting a new worker.
 - **Short, self-contained specs**: worktree and branch, ticket path, the spec sections it cites, the dev-flow skills to use, what may be edited, what must not happen (merge, deploy, undraft), and the evidence expected in `worker_done`. Template: [references/worker-spec.md](references/worker-spec.md). Never "read the whole spec".
-- **Cost by agent and model**: with two agents on separate quotas (for example Codex and Claude), implement on one and review on the other. With a single agent, use a cheaper model or lower effort (`--model`/`--effort`) for review and mechanical tasks and keep the strong setting for implementation. Do mechanical work yourself: base merges, lockfiles, `gh stack sync`, small conflicts.
+- **Cost by role, not by agent.** A good spec does the hard thinking, so implementation and fixes run on a mid model at medium effort, and so does review. Escalate to the strong model only for a task that failed review twice or has unclear design. Spend each machine's quotas by size: use the larger subscription as the main pool and the other for overflow or for review. Do mechanical work yourself: base merges, lockfiles, `gh stack sync`, small conflicts.
 - **Shared machine**: each concurrent worker gets its own port range and local state directory, and checks ports with `lsof -i :PORT` before starting servers.
 - **Quota exhaustion**: a worker that hits a usage limit stays `ready` and does nothing. Check its worktree for unpushed work and its cloud resources for half-created state, stop it, and retry the Task (`worker-start --task <id> --retry-of <dispatch>`) when the quota is back or on another agent, with a note on where it stopped.
 
@@ -75,14 +75,11 @@ Product and UX choices, curation and editorial content, scope conflicts in the s
 
 ## 10. Coordinator token discipline
 
-The coordinator is usually the biggest cost: a long conversation on a strong model, where every tool call re-sends the whole context. Guardrails:
+The coordinator needs a strong model: it judges reviews, merge order and what goes to a human. Its cost comes from context length, not from the model. Every tool call re-sends the whole conversation, so hours of history multiply everything. Guardrails:
 
-- **Run the coordinator on the cheapest capable agent**, preferably one whose quota is separate from the reviewers'. Never coordinate on the top model by default.
-- **Restart the coordinator, don't let it grow.** After a batch merges, or when the conversation gets long, update the state file and start a fresh coordinator session that reads only the state file. A cold start reading one short file costs less than carrying hours of history.
+- **Strong model, short life.** The orchestration does not need to remember itself: its memory is Orca (Tasks, gates, worker reports) plus the state file. After each batch merges, or when the conversation gets long, update the state file and start a fresh coordinator session that reads only that file and `task-list`/`gate-list`.
 - **Fewer, larger tool calls.** Chain related commands in one call. Don't make separate calls just to look.
+- **Filter output** (`-q`, `jq`, `grep`, `tail`). Never dump worker lists, transcripts or every ticket. Read reports, not transcripts, and re-run a check only when signals contradict.
 - **Always pass `--model` and `--effort` on `worker-start`.** Don't rely on defaults.
 - **No exploratory web searches or sub-agents from the coordinator** unless the user asks.
-
-- Filter command output (`-q`, `jq`, `grep`, `tail`). Never dump full worker lists, transcripts or every ticket into context.
-- Read reports, not transcripts. Re-run a check only when a report contradicts itself or another signal.
 - End your turn while workers run. Orca wakes you. Don't poll.
